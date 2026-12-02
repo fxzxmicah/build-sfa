@@ -1,4 +1,4 @@
-From 1c8f3e7a1eb604e2e9396e8382e9c4b5591ec150 Mon Sep 17 00:00:00 2001
+From af9acf6e938cc460e6625dff22c86f310c22cedc Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 00:00:02 +0800
 Subject: [PATCH] outbound: probe and adapt destination IP stacks
@@ -17,7 +17,7 @@ Subject: [PATCH] outbound: probe and adapt destination IP stacks
  daemon/started_service.pb.go              | 738 ++++++++++++++--------
  daemon/started_service.proto              |  17 +
  dns/ip_stack_test.go                      | 269 ++++++++
- dns/router.go                             | 151 +++--
+ dns/router.go                             | 155 +++--
  docs/configuration/outbound/urltest.md    |  39 +-
  docs/configuration/outbound/urltest.zh.md |  28 +-
  experimental/clashapi/proxies.go          |  11 +-
@@ -28,7 +28,7 @@ Subject: [PATCH] outbound: probe and adapt destination IP stacks
  route/ip_stack_test.go                    |  91 +++
  route/route.go                            |   5 +
  route/router.go                           |   3 +
- 24 files changed, 1865 insertions(+), 498 deletions(-)
+ 24 files changed, 1867 insertions(+), 500 deletions(-)
  create mode 100644 adapter/ip_stack.go
  create mode 100644 adapter/ip_stack_test.go
  create mode 100644 common/urltest/history.go
@@ -2190,7 +2190,7 @@ index 0000000..c48b00c
 +	}
 +}
 diff --git a/dns/router.go b/dns/router.go
-index d45f23d..0d97045 100644
+index 9834ad6..2740ad1 100644
 --- a/dns/router.go
 +++ b/dns/router.go
 @@ -47,6 +47,7 @@ type Router struct {
@@ -2440,7 +2440,7 @@ index d45f23d..0d97045 100644
  	}
  }
  
-@@ -1272,26 +1319,23 @@ func (r *Router) Exchange(ctx context.Context, message *mDNS.Msg, options adapte
+@@ -1272,29 +1319,26 @@ func (r *Router) Exchange(ctx context.Context, message *mDNS.Msg, options adapte
  		return earlyResponse, err
  	}
  	ctx = exchangeCtx.ctx
@@ -2458,7 +2458,12 @@ index d45f23d..0d97045 100644
  	} else if !exchangeCtx.legacyDNSMode {
 -		exchangeResult := r.exchangeWithRules(ctx, exchangeCtx.rules, message, options, true)
 -		response, transport, err = exchangeResult.response, exchangeResult.transport, exchangeResult.err
+-		if err != nil && exchangeResult.rejectAction == nil {
+-			r.logger.ErrorContext(ctx, E.Cause(err, "exchange failed for ", FormatQuestion(message.Question[0].String())))
 +		result = r.exchangeWithRules(ctx, exchangeCtx.rules, message, options, true)
++		if result.err != nil && result.rejectAction == nil {
++			r.logger.ErrorContext(ctx, E.Cause(result.err, "exchange failed for ", FormatQuestion(message.Question[0].String())))
+ 		}
  	} else {
 -		response, transport, err = r.exchangeLegacy(ctx, exchangeCtx, message, options)
 +		result = r.exchangeLegacy(ctx, exchangeCtx, message, options)
@@ -2477,7 +2482,7 @@ index d45f23d..0d97045 100644
  }
  
  func (r *Router) ExchangeAsync(ctx context.Context, message *mDNS.Msg, options adapter.DNSQueryOptions, callback func(response *mDNS.Msg, err error)) {
-@@ -1303,30 +1347,30 @@ func (r *Router) ExchangeAsync(ctx context.Context, message *mDNS.Msg, options a
+@@ -1306,33 +1350,33 @@ func (r *Router) ExchangeAsync(ctx context.Context, message *mDNS.Msg, options a
  	ctx = exchangeCtx.ctx
  	if options.Transport != nil {
  		transport := options.Transport
@@ -2489,6 +2494,9 @@ index d45f23d..0d97045 100644
  		})
  	} else if !exchangeCtx.legacyDNSMode {
  		r.exchangeWithRulesAsync(ctx, exchangeCtx.rules, message, options, true, func(result exchangeWithRulesResult) {
+ 			if result.err != nil && result.rejectAction == nil {
+ 				r.logger.ErrorContext(ctx, E.Cause(result.err, "exchange failed for ", FormatQuestion(message.Question[0].String())))
+ 			}
 -			r.finishExchangeAsync(message, options, result.transport, result.response, result.err, callback)
 +			r.finishExchangeAsync(message, options, result, callback)
  		})
@@ -2518,7 +2526,7 @@ index d45f23d..0d97045 100644
  }
  
  func (r *Router) Lookup(ctx context.Context, domain string, options adapter.DNSQueryOptions) ([]netip.Addr, error) {
-@@ -1460,6 +1504,7 @@ func (r *Router) ClearCache() {
+@@ -1466,6 +1510,7 @@ func (r *Router) ClearCache() {
  		r.platformInterface.ClearDNSCache()
  	}
  	service.FromContext[adapter.NetworkManager](r.ctx).FlushSystemDNSCache()
@@ -2526,7 +2534,7 @@ index d45f23d..0d97045 100644
  	if r.dnsReverseMapping != nil {
  		r.dnsReverseMapping.Purge()
  	}
-@@ -1484,6 +1529,26 @@ func (r *Router) LookupECHPublicName(domain string) string {
+@@ -1490,6 +1535,26 @@ func (r *Router) LookupECHPublicName(domain string) string {
  	return publicName
  }
  
@@ -2784,10 +2792,10 @@ index 5be81a2..99f0e35 100644
  	var processInfo *ProcessInfo
  	if conn.ProcessInfo != nil {
 diff --git a/protocol/group/urltest.go b/protocol/group/urltest.go
-index 704bc1f..bd32ad0 100644
+index f4063a0..9d71471 100644
 --- a/protocol/group/urltest.go
 +++ b/protocol/group/urltest.go
-@@ -334,7 +334,7 @@ func (g *URLTestGroup) Select(network string) (adapter.Outbound, bool) {
+@@ -336,7 +336,7 @@ func (g *URLTestGroup) Select(network string) (adapter.Outbound, bool) {
  		selectedOutbound = g.selectedOutboundUDP.Load()
  	}
  	if selectedOutbound != nil {
@@ -2796,7 +2804,7 @@ index 704bc1f..bd32ad0 100644
  			minOutbound = selectedOutbound
  			minDelay = history.Delay
  		}
-@@ -343,7 +343,7 @@ func (g *URLTestGroup) Select(network string) (adapter.Outbound, bool) {
+@@ -345,7 +345,7 @@ func (g *URLTestGroup) Select(network string) (adapter.Outbound, bool) {
  		if !common.Contains(detour.Network(), network) {
  			continue
  		}
@@ -2805,7 +2813,7 @@ index 704bc1f..bd32ad0 100644
  		if history == nil {
  			continue
  		}
-@@ -364,6 +364,17 @@ func (g *URLTestGroup) Select(network string) (adapter.Outbound, bool) {
+@@ -366,6 +366,17 @@ func (g *URLTestGroup) Select(network string) (adapter.Outbound, bool) {
  	return minOutbound, true
  }
  
@@ -2823,7 +2831,7 @@ index 704bc1f..bd32ad0 100644
  func (g *URLTestGroup) loopCheck(ticker *time.Ticker, closeChan <-chan struct{}) {
  	if time.Since(g.lastActive.Load()) > g.interval {
  		g.lastActive.Store(time.Now())
-@@ -409,11 +420,6 @@ func (g *URLTestGroup) urlTest(ctx context.Context, force bool) (map[string]uint
+@@ -411,11 +422,6 @@ func (g *URLTestGroup) urlTest(ctx context.Context, force bool) (map[string]uint
  	return result, nil
  }
  
@@ -2835,7 +2843,7 @@ index 704bc1f..bd32ad0 100644
  type urlTestBatch struct {
  	ctx      context.Context
  	outbound adapter.OutboundManager
-@@ -489,35 +495,23 @@ func (b *urlTestBatch) test(outbounds []adapter.Outbound, link string, interval
+@@ -491,35 +497,23 @@ func (b *urlTestBatch) test(outbounds []adapter.Outbound, link string, interval
  			}
  			b.checked[tag] = true
  			b.batch.Go(tag, func() (any, error) {

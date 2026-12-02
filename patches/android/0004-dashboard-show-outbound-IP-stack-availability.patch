@@ -1,4 +1,4 @@
-From c6f549430cd85cef6af98534df2c692445704c23 Mon Sep 17 00:00:00 2001
+From 6012779c05c7af97f755d8013748d7637e109057 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 00:00:02 +0800
 Subject: [PATCH] dashboard: show outbound IP stack availability
@@ -56,7 +56,7 @@ index c869065..48e1233 100644
      val list = mutableListOf<OutboundGroupItem>()
      while (hasNext()) {
 diff --git a/app/src/main/java/io/nekohasekai/sfa/compose/screen/dashboard/GroupsCard.kt b/app/src/main/java/io/nekohasekai/sfa/compose/screen/dashboard/GroupsCard.kt
-index 38a7bac..5ddaa4d 100644
+index ee8d54d..a66b54b 100644
 --- a/app/src/main/java/io/nekohasekai/sfa/compose/screen/dashboard/GroupsCard.kt
 +++ b/app/src/main/java/io/nekohasekai/sfa/compose/screen/dashboard/GroupsCard.kt
 @@ -73,6 +73,7 @@ import io.nekohasekai.sfa.compat.rememberOverscrollEffectCompat
@@ -67,7 +67,7 @@ index 38a7bac..5ddaa4d 100644
  import io.nekohasekai.sfa.compose.screen.dashboard.groups.GroupsUiState
  import io.nekohasekai.sfa.compose.screen.dashboard.groups.GroupsViewModel
  import io.nekohasekai.sfa.compose.theme.LocalStatusColors
-@@ -596,19 +597,38 @@ private fun ProxyChip(
+@@ -595,19 +596,38 @@ private fun ProxyChip(
                      horizontalArrangement = Arrangement.spacedBy(8.dp),
                      verticalAlignment = Alignment.CenterVertically,
                  ) {
@@ -76,7 +76,7 @@ index 38a7bac..5ddaa4d 100644
 -                        style = MaterialTheme.typography.labelSmall,
 -                        color =
 -                        if (isSelected) {
--                            MaterialTheme.colorScheme.onPrimaryContainer
+-                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
 -                        } else {
 -                            MaterialTheme.colorScheme.onSurfaceVariant
 -                        },
@@ -93,7 +93,7 @@ index 38a7bac..5ddaa4d 100644
 +                            style = MaterialTheme.typography.labelSmall,
 +                            color =
 +                            if (isSelected) {
-+                                MaterialTheme.colorScheme.onPrimaryContainer
++                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
 +                            } else {
 +                                MaterialTheme.colorScheme.onSurfaceVariant
 +                            },

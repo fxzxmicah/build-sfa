@@ -1,4 +1,4 @@
-From 5076f00c63e072fca5db26fcff4325fd93f49db7 Mon Sep 17 00:00:00 2001
+From 11a51d0f2d570686f7994fc760c296e475b8f901 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Tue, 1 Sep 2026 21:34:08 +0800
 Subject: [PATCH] update: use build repository
@@ -1190,7 +1190,7 @@ index db8fd2a..d466b9e 100644
  
      fun scheduleAutoUpdate() {}
 diff --git a/app/src/main/res/values-fa/strings.xml b/app/src/main/res/values-fa/strings.xml
-index 7536fdd..8adbb65 100644
+index 9979d01..9d8a057 100644
 --- a/app/src/main/res/values-fa/strings.xml
 +++ b/app/src/main/res/values-fa/strings.xml
 @@ -279,10 +279,6 @@
@@ -1230,7 +1230,7 @@ index 7536fdd..8adbb65 100644
      <!-- Silent Install -->
      <string name="silent_install">نصب بی‌صدا</string>
 diff --git a/app/src/main/res/values-ru-rRU/strings.xml b/app/src/main/res/values-ru-rRU/strings.xml
-index 22a8002..6285b47 100644
+index 9f8ad8c..6037572 100644
 --- a/app/src/main/res/values-ru-rRU/strings.xml
 +++ b/app/src/main/res/values-ru-rRU/strings.xml
 @@ -279,10 +279,6 @@
@@ -1242,8 +1242,8 @@ index 22a8002..6285b47 100644
 -    <string name="update_track_beta">Бета</string>
 -    <string name="update_track_not_supported">Этот канал пока не поддерживает проверку обновлений</string>
      <string name="view_release">Посмотреть релиз</string>
-     <string name="downloading">Загрузка…</string>
-     <string name="exporting">Экспорт…</string>
+     <string name="downloading">Загрузка...</string>
+     <string name="exporting">Экспорт...</string>
 @@ -290,24 +286,8 @@
      <string name="new_version_available">Доступна новая версия: %s</string>
      <string name="auto_update">Автообновление</string>
@@ -1270,17 +1270,17 @@ index 22a8002..6285b47 100644
      <!-- Silent Install -->
      <string name="silent_install">Тихая установка</string>
 diff --git a/app/src/main/res/values-zh-rCN/strings.xml b/app/src/main/res/values-zh-rCN/strings.xml
-index e788045..d580eda 100644
+index ed16a3c..b3c028a 100644
 --- a/app/src/main/res/values-zh-rCN/strings.xml
 +++ b/app/src/main/res/values-zh-rCN/strings.xml
 @@ -279,10 +279,6 @@
      <string name="check_update_automatic">自动检查更新</string>
      <string name="check_update_prompt_play">是否启用从 **Play Store** 自动检查更新？</string>
      <string name="check_update_prompt_github">是否启用从 **GitHub** 自动检查更新？</string>
--    <string name="update_track">更新通道</string>
+-    <string name="update_track">更新轨道</string>
 -    <string name="update_track_stable">稳定版</string>
 -    <string name="update_track_beta">Beta 版</string>
--    <string name="update_track_not_supported">当前通道尚不支持检查更新</string>
+-    <string name="update_track_not_supported">当前轨道尚不支持检查更新</string>
      <string name="view_release">查看发布</string>
      <string name="downloading">下载中…</string>
      <string name="exporting">导出中…</string>
@@ -1310,7 +1310,7 @@ index e788045..d580eda 100644
      <!-- Silent Install -->
      <string name="silent_install">静默安装</string>
 diff --git a/app/src/main/res/values-zh-rTW/strings.xml b/app/src/main/res/values-zh-rTW/strings.xml
-index eba7bdd..035b26d 100644
+index ac2e7e8..6f38f07 100644
 --- a/app/src/main/res/values-zh-rTW/strings.xml
 +++ b/app/src/main/res/values-zh-rTW/strings.xml
 @@ -279,10 +279,6 @@
@@ -1350,7 +1350,7 @@ index eba7bdd..035b26d 100644
      <!-- Silent Install -->
      <string name="silent_install">靜默安裝</string>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index 662e2fd..1b60ab2 100644
+index 2e6b8ce..d56ea54 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -279,15 +279,8 @@
