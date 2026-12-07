@@ -1,4 +1,4 @@
-From dfbf6915e6a60cd8f53a27b81d64aa9306bc6bf0 Mon Sep 17 00:00:00 2001
+From 3dfe999e10c74ad3f03476bdb52c1df6cf943c1e Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Thu, 12 Nov 2026 23:30:47 +0800
 Subject: [PATCH] vpn: surface Lockdown status and constraints
@@ -409,10 +409,10 @@ index 78d08d1..ae6d51d 100644
      // Show dashboard settings bottom sheet
      if (uiState.showCardSettingsDialog) {
 diff --git a/app/src/main/java/io/nekohasekai/sfa/compose/screen/profileoverride/PerAppProxyScreen.kt b/app/src/main/java/io/nekohasekai/sfa/compose/screen/profileoverride/PerAppProxyScreen.kt
-index 2145226..497b278 100644
+index 5d4a399..0496e78 100644
 --- a/app/src/main/java/io/nekohasekai/sfa/compose/screen/profileoverride/PerAppProxyScreen.kt
 +++ b/app/src/main/java/io/nekohasekai/sfa/compose/screen/profileoverride/PerAppProxyScreen.kt
-@@ -78,6 +78,7 @@ import androidx.compose.ui.window.DialogProperties
+@@ -79,6 +79,7 @@ import androidx.compose.ui.window.DialogProperties
  import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
  import io.nekohasekai.sfa.Application
  import io.nekohasekai.sfa.R
@@ -420,7 +420,7 @@ index 2145226..497b278 100644
  import io.nekohasekai.sfa.compose.base.UiEvent
  import io.nekohasekai.sfa.compose.base.rememberApplyServiceChangeNotifier
  import io.nekohasekai.sfa.compose.shared.AppSelectionCard
-@@ -91,14 +92,14 @@ import io.nekohasekai.sfa.database.Settings
+@@ -94,14 +95,14 @@ import io.nekohasekai.sfa.database.Settings
  import io.nekohasekai.sfa.ktx.clipboardText
  import io.nekohasekai.sfa.vendor.PackageQueryManager
  import io.nekohasekai.sfa.vendor.PrivilegedAccessRequiredException
@@ -438,7 +438,7 @@ index 2145226..497b278 100644
  
  private data class LoadResult(val proxyMode: Int, val packages: List<PackageCache>, val selectedUids: Set<Int>)
  
-@@ -115,6 +116,10 @@ fun PerAppProxyScreen(
+@@ -118,6 +119,10 @@ fun PerAppProxyScreen(
      onBack: () -> Unit,
      serviceStatus: Status = Status.Stopped,
  ) {
@@ -450,7 +450,7 @@ index 2145226..497b278 100644
      val focusManager = LocalFocusManager.current
      val coroutineScope = rememberCoroutineScope()
 diff --git a/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/ProfileOverrideScreen.kt b/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/ProfileOverrideScreen.kt
-index 2cd0b2c..cc3d57d 100644
+index 762812b..d9daba4 100644
 --- a/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/ProfileOverrideScreen.kt
 +++ b/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/ProfileOverrideScreen.kt
 @@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
@@ -480,7 +480,7 @@ index 2cd0b2c..cc3d57d 100644
      val notifyApplyChange = rememberApplyServiceChangeNotifier(serviceStatus)
  
      fun scanAndSaveManagedList(shouldNotify: Boolean = false) {
-@@ -280,7 +284,7 @@ fun ProfileOverrideScreen(
+@@ -278,7 +282,7 @@ fun ProfileOverrideScreen(
          }
  
          // Section: Per-App Proxy
@@ -489,7 +489,7 @@ index 2cd0b2c..cc3d57d 100644
              if (useRootMode) true else isShizukuAvailable
          } else {
              true
-@@ -306,54 +310,37 @@ fun ProfileOverrideScreen(
+@@ -304,54 +308,37 @@ fun ProfileOverrideScreen(
              Column {
                  // Mode selector (only when privileged query is needed)
                  if (showModeSelector) {
@@ -549,7 +549,7 @@ index 2cd0b2c..cc3d57d 100644
                              .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
                              .clickable(enabled = modeEnabled) { showModeDialog = true },
                          colors = ListItemDefaults.colors(
-@@ -402,19 +389,21 @@ fun ProfileOverrideScreen(
+@@ -400,19 +387,21 @@ fun ProfileOverrideScreen(
                                      }
                                  }
                              },
@@ -581,7 +581,7 @@ index 2cd0b2c..cc3d57d 100644
                      colors =
                      ListItemDefaults.colors(
                          containerColor = Color.Transparent,
-@@ -424,45 +413,33 @@ fun ProfileOverrideScreen(
+@@ -422,45 +411,33 @@ fun ProfileOverrideScreen(
                  if (perAppProxyEnabled && canUsePerAppProxy) {
                      // Manage entry
                      val manageEnabled = !managedModeEnabled
@@ -860,13 +860,13 @@ index f656c5d..ef91599 100644
  
      var privilegeSettingsEnabled by dataStore.boolean(SettingsKey.PRIVILEGE_SETTINGS_ENABLED) { false }
 diff --git a/app/src/main/res/values-fa/strings.xml b/app/src/main/res/values-fa/strings.xml
-index 9d8a057..d2ed35c 100644
+index 02042e6..a5824ad 100644
 --- a/app/src/main/res/values-fa/strings.xml
 +++ b/app/src/main/res/values-fa/strings.xml
-@@ -720,4 +720,9 @@
-     <string name="taildrop_dismiss">بستن</string>
-     <string name="taildrop_open_app">باز کردن sing-box</string>
-     <string name="taildrop_notification_title">در حال ارسال فایل‌ها</string>
+@@ -715,4 +715,9 @@
+     <string name="endpoint_browser_navigation_failed">پیمایش مرورگر ناموفق بود: %1$s</string>
+     <string name="endpoint_browser_too_many_windows">صفحه احراز هویت پنجره‌های مرورگر زیادی باز کرد.</string>
+     <string name="endpoint_browser_profile_unavailable">احراز هویت مرورگر در این دستگاه در دسترس نیست.</string>
 +    <string name="vpn_lockdown_title">حالت قفل VPN</string>
 +    <string name="vpn_lockdown_description">حالت قفل VPN فعال است. سیستم اتصال‌های خارج از VPN را مسدود می‌کند.</string>
 +    <string name="vpn_lockdown_split_route">اجازه اتصال‌های ورودی محلی</string>
@@ -874,10 +874,10 @@ index 9d8a057..d2ed35c 100644
 +    <string name="android_source_code">کد منبع AOSP</string>
  </resources>
 diff --git a/app/src/main/res/values-ru-rRU/strings.xml b/app/src/main/res/values-ru-rRU/strings.xml
-index 6037572..bcfbf54 100644
+index c1ae6ec..e7c1fec 100644
 --- a/app/src/main/res/values-ru-rRU/strings.xml
 +++ b/app/src/main/res/values-ru-rRU/strings.xml
-@@ -732,4 +732,9 @@
+@@ -725,4 +725,9 @@
      <string name="taildrop_dismiss">Закрыть</string>
      <string name="taildrop_open_app">Открыть sing-box</string>
      <string name="taildrop_notification_title">Отправка файлов</string>
@@ -888,10 +888,10 @@ index 6037572..bcfbf54 100644
 +    <string name="android_source_code">Исходный код AOSP</string>
  </resources>
 diff --git a/app/src/main/res/values-zh-rCN/strings.xml b/app/src/main/res/values-zh-rCN/strings.xml
-index b3c028a..be47daf 100644
+index 9e1f43d..7487e67 100644
 --- a/app/src/main/res/values-zh-rCN/strings.xml
 +++ b/app/src/main/res/values-zh-rCN/strings.xml
-@@ -713,4 +713,9 @@
+@@ -706,4 +706,9 @@
      <string name="taildrop_dismiss">关闭</string>
      <string name="taildrop_open_app">打开 sing-box</string>
      <string name="taildrop_notification_title">正在发送文件</string>
@@ -902,10 +902,10 @@ index b3c028a..be47daf 100644
 +    <string name="android_source_code">AOSP 源码</string>
  </resources>
 diff --git a/app/src/main/res/values-zh-rTW/strings.xml b/app/src/main/res/values-zh-rTW/strings.xml
-index 6f38f07..9a854c9 100644
+index 4ebb3e3..c514b45 100644
 --- a/app/src/main/res/values-zh-rTW/strings.xml
 +++ b/app/src/main/res/values-zh-rTW/strings.xml
-@@ -716,4 +716,9 @@
+@@ -706,4 +706,9 @@
      <string name="taildrop_dismiss">關閉</string>
      <string name="taildrop_open_app">開啟 sing-box</string>
      <string name="taildrop_notification_title">正在傳送檔案</string>
@@ -916,10 +916,10 @@ index 6f38f07..9a854c9 100644
 +    <string name="android_source_code">AOSP 原始碼</string>
  </resources>
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index d56ea54..0275c50 100644
+index 02974d3..a339c6d 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
-@@ -740,4 +740,9 @@
+@@ -735,4 +735,9 @@
      <string name="endpoint_browser_navigation_failed">Browser navigation failed: %1$s</string>
      <string name="endpoint_browser_too_many_windows">The authentication page opened too many browser windows.</string>
      <string name="endpoint_browser_profile_unavailable">Browser authentication is unavailable on this device.</string>

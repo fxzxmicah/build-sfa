@@ -1,4 +1,4 @@
-From 349f3c07d0825577706b7239184556f521859ea1 Mon Sep 17 00:00:00 2001
+From 90e9c6188660d075e365949e6016be3232ba4db1 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Sat, 12 Sep 2026 00:49:34 +0800
 Subject: [PATCH] stack: fix Android TCP listener handling
@@ -12,10 +12,10 @@ Subject: [PATCH] stack: fix Android TCP listener handling
  create mode 100644 stack_system_address_other.go
 
 diff --git a/stack_system.go b/stack_system.go
-index b5927cd..ecde469 100644
+index c40a865..6a4327a 100644
 --- a/stack_system.go
 +++ b/stack_system.go
-@@ -160,8 +160,9 @@ func (s *System) start() error {
+@@ -164,8 +164,9 @@ func (s *System) start() error {
  	var tcpListener net.Listener
  	var err error
  	if s.inet4NextAddress.IsValid() {
@@ -26,7 +26,7 @@ index b5927cd..ecde469 100644
  			if !retryableListenError(err) {
  				break
  			}
-@@ -176,8 +177,9 @@ func (s *System) start() error {
+@@ -180,8 +181,9 @@ func (s *System) start() error {
  		go s.acceptLoop(tcpListener, s.tcpNat4)
  	}
  	if s.inet6NextAddress.IsValid() {
@@ -37,7 +37,7 @@ index b5927cd..ecde469 100644
  			if !retryableListenError(err) {
  				break
  			}
-@@ -401,6 +403,7 @@ func (s *System) acceptLoop(listener net.Listener, tcpNat *TCPNat) {
+@@ -417,6 +419,7 @@ func (s *System) acceptLoop(listener net.Listener, tcpNat *TCPNat) {
  		session := tcpNat.LookupBack(connPort, 0)
  		if session == nil {
  			s.logger.Trace(E.New("unknown session with port ", connPort))

@@ -1,4 +1,4 @@
-From af9acf6e938cc460e6625dff22c86f310c22cedc Mon Sep 17 00:00:00 2001
+From a7c1d79532783da8cca4b37a4674be926a0977c3 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 00:00:02 +0800
 Subject: [PATCH] outbound: probe and adapt destination IP stacks
@@ -3065,7 +3065,7 @@ index 282543f..3114165 100644
  	if !isFlowOutbound {
  		return continueResult
 diff --git a/route/router.go b/route/router.go
-index c10f121..ab3258c 100644
+index 333366f..5d38319 100644
 --- a/route/router.go
 +++ b/route/router.go
 @@ -12,6 +12,7 @@ import (

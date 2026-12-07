@@ -1,4 +1,4 @@
-From 6012779c05c7af97f755d8013748d7637e109057 Mon Sep 17 00:00:00 2001
+From e650b5b0b23e5410600946e50b245a4627d96118 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 00:00:02 +0800
 Subject: [PATCH] dashboard: show outbound IP stack availability
