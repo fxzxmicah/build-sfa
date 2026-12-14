@@ -1,4 +1,4 @@
-From 90e9c6188660d075e365949e6016be3232ba4db1 Mon Sep 17 00:00:00 2001
+From daaffeea1b1a6d6cc6f5d475310537db6475fac3 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Sat, 12 Sep 2026 00:49:34 +0800
 Subject: [PATCH] stack: fix Android TCP listener handling

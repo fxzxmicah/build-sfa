@@ -1,4 +1,4 @@
-From a7c1d79532783da8cca4b37a4674be926a0977c3 Mon Sep 17 00:00:00 2001
+From 2ca67914789be1b87c62235c5bcac46e0d68029d Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 00:00:02 +0800
 Subject: [PATCH] outbound: probe and adapt destination IP stacks
@@ -3035,10 +3035,10 @@ index 0000000..7e3519c
 +	}
 +}
 diff --git a/route/route.go b/route/route.go
-index 282543f..3114165 100644
+index 729deba..c2153e1 100644
 --- a/route/route.go
 +++ b/route/route.go
-@@ -158,6 +158,7 @@ func (r *Router) routeConnection(ctx context.Context, conn net.Conn, metadata ad
+@@ -160,6 +160,7 @@ func (r *Router) routeConnection(ctx context.Context, conn net.Conn, metadata ad
  	}
  	metadata.RouteOutbound = selectedOutbound.Tag()
  	metadata.OutboundChain = chain
@@ -3046,7 +3046,7 @@ index 282543f..3114165 100644
  	for _, tracker := range r.trackers {
  		conn = tracker.RoutedConnection(ctx, conn, metadata, selectedRule, selectedOutbound)
  	}
-@@ -317,6 +318,7 @@ func (r *Router) routePacketConnection(ctx context.Context, conn N.PacketConn, m
+@@ -319,6 +320,7 @@ func (r *Router) routePacketConnection(ctx context.Context, conn N.PacketConn, m
  	}
  	metadata.RouteOutbound = selectedOutbound.Tag()
  	metadata.OutboundChain = chain
@@ -3054,7 +3054,7 @@ index 282543f..3114165 100644
  	for _, tracker := range r.trackers {
  		conn = tracker.RoutedPacketConnection(ctx, conn, metadata, selectedRule, selectedOutbound)
  	}
-@@ -479,6 +481,9 @@ func (r *Router) preMatchFlow(ctx context.Context, metadata *adapter.InboundCont
+@@ -481,6 +483,9 @@ func (r *Router) preMatchFlow(ctx context.Context, metadata *adapter.InboundCont
  		return continueResult
  	}
  	outbound = chain[len(chain)-1]
