@@ -1,4 +1,4 @@
-From cd186ab0b032d3ae280a351fe891cac8d14f1483 Mon Sep 17 00:00:00 2001
+From ab41aff6ddb3386719a3d4ba4f7ad9dd238e0251 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 23:22:50 +0800
 Subject: [PATCH] build: follow stable Go toolchain selection
@@ -8,18 +8,18 @@ Subject: [PATCH] build: follow stable Go toolchain selection
  1 file changed, 2 insertions(+)
 
 diff --git a/go.mod b/go.mod
-index 76855d8..6bb199a 100644
+index 4e1d67e..d696833 100644
 --- a/go.mod
 +++ b/go.mod
 @@ -2,6 +2,8 @@ module github.com/sagernet/sing-box
  
  go 1.26.0
  
-+toolchain go1.26.11
++toolchain go1.26.12
 +
  require (
  	filippo.io/age v1.3.1
- 	github.com/anthropics/anthropic-sdk-go v1.26.0
+ 	github.com/anytls/sing-anytls v0.0.11
 -- 
 2.56.0
 

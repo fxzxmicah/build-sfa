@@ -1,4 +1,4 @@
-From 2ca67914789be1b87c62235c5bcac46e0d68029d Mon Sep 17 00:00:00 2001
+From ce7250c2235b96247ce03179676ce38e590e6f41 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 00:00:02 +0800
 Subject: [PATCH] outbound: probe and adapt destination IP stacks
@@ -981,7 +981,7 @@ index 73cf13c..79bba82 100644
 +	return 0, false
  }
 diff --git a/daemon/started_service.go b/daemon/started_service.go
-index f772a54..999df0a 100644
+index ca091ff..16c1c14 100644
 --- a/daemon/started_service.go
 +++ b/daemon/started_service.go
 @@ -621,6 +621,7 @@ func (s *StartedService) readGroups() *Groups {
@@ -1016,7 +1016,7 @@ index f772a54..999df0a 100644
  func (s *StartedService) GetClashModeStatus(ctx context.Context, empty *emptypb.Empty) (*ClashModeStatus, error) {
  	s.serviceAccess.RLock()
  	if s.serviceStatus.Status != ServiceStatus_STARTED {
-@@ -1178,8 +1196,9 @@ func (s *StartedService) SubscribeOutbounds(_ *emptypb.Empty, server grpc.Server
+@@ -1174,8 +1192,9 @@ func (s *StartedService) SubscribeOutbounds(_ *emptypb.Empty, server grpc.Server
  			historyStorage := boxService.urlTestHistoryStorage
  			for _, ob := range boxService.outboundManager.Outbounds() {
  				item := &GroupItem{
@@ -1028,7 +1028,7 @@ index f772a54..999df0a 100644
  				}
  				if history := historyStorage.LoadURLTestHistory(group.RealTag(ob, N.NetworkTCP)); history != nil {
  					item.UrlTestTime = history.Time.Unix()
-@@ -1189,8 +1208,9 @@ func (s *StartedService) SubscribeOutbounds(_ *emptypb.Empty, server grpc.Server
+@@ -1185,8 +1204,9 @@ func (s *StartedService) SubscribeOutbounds(_ *emptypb.Empty, server grpc.Server
  			}
  			for _, ep := range boxService.endpointManager.Endpoints() {
  				item := &GroupItem{

@@ -1,4 +1,4 @@
-From 84425c26c5d7c9a058ee6e54c5b4521aac580a3b Mon Sep 17 00:00:00 2001
+From a36bb0d742abe59dc0205cb55dee6926e2c7b900 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Tue, 1 Sep 2026 21:34:08 +0800
 Subject: [PATCH] update: use build repository
@@ -32,7 +32,7 @@ Subject: [PATCH] update: use build repository
  delete mode 100644 app/src/main/java/io/nekohasekai/sfa/update/UpdateTrack.kt
 
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 85b7869..cbebfa1 100644
+index 950b999..387d78b 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -74,6 +74,7 @@ android {
