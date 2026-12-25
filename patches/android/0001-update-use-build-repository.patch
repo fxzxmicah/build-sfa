@@ -1,4 +1,4 @@
-From a36bb0d742abe59dc0205cb55dee6926e2c7b900 Mon Sep 17 00:00:00 2001
+From 1a09ce4a218d0104f6b9164373959353db072878 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Tue, 1 Sep 2026 21:34:08 +0800
 Subject: [PATCH] update: use build repository
@@ -8,11 +8,12 @@ Subject: [PATCH] update: use build repository
  .../sfa/vendor/GitHubUpdateChecker.kt         |  28 +-
  .../io/nekohasekai/sfa/vendor/UpdateWorker.kt |  11 +-
  .../sfa/compose/navigation/Navigation.kt      |  11 -
- .../screen/settings/AppSettingsScreen.kt      | 280 +----------
- .../screen/settings/FDroidMirrorScreen.kt     | 462 ------------------
+ .../screen/settings/AppSettingsScreen.kt      | 257 +---------
+ .../screen/settings/FDroidMirrorScreen.kt     | 437 ------------------
  .../nekohasekai/sfa/constant/SettingsKey.kt   |   4 -
- .../io/nekohasekai/sfa/database/Settings.kt   |  17 +-
- .../sfa/update/FDroidUpdateChecker.kt         |  27 -
+ .../io/nekohasekai/sfa/database/Settings.kt   |  27 +-
+ .../io/nekohasekai/sfa/update/FDroidMirror.kt |  25 -
+ .../sfa/update/FDroidUpdateChecker.kt         |  27 --
  .../sfa/update/UpdateCheckException.kt        |   5 -
  .../io/nekohasekai/sfa/update/UpdateSource.kt |  14 -
  .../io/nekohasekai/sfa/update/UpdateTrack.kt  |  14 -
@@ -24,15 +25,16 @@ Subject: [PATCH] update: use build repository
  app/src/main/res/values/strings.xml           |  19 -
  .../java/io/nekohasekai/sfa/vendor/Vendor.kt  |  33 +-
  .../java/io/nekohasekai/sfa/vendor/Vendor.kt  |  26 +-
- 20 files changed, 18 insertions(+), 1013 deletions(-)
+ 21 files changed, 18 insertions(+), 1000 deletions(-)
  delete mode 100644 app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/FDroidMirrorScreen.kt
+ delete mode 100644 app/src/main/java/io/nekohasekai/sfa/update/FDroidMirror.kt
  delete mode 100644 app/src/main/java/io/nekohasekai/sfa/update/FDroidUpdateChecker.kt
  delete mode 100644 app/src/main/java/io/nekohasekai/sfa/update/UpdateCheckException.kt
  delete mode 100644 app/src/main/java/io/nekohasekai/sfa/update/UpdateSource.kt
  delete mode 100644 app/src/main/java/io/nekohasekai/sfa/update/UpdateTrack.kt
 
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 950b999..387d78b 100644
+index bf610f3..99ae823 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -74,6 +74,7 @@ android {
@@ -181,7 +183,7 @@ index 8ab1513..b9c84aa 100644
              route = "settings/core",
              enterTransition = slideInFromRight,
 diff --git a/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/AppSettingsScreen.kt b/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/AppSettingsScreen.kt
-index a8ec04b..68154f7 100644
+index d937381..72f3cc5 100644
 --- a/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/AppSettingsScreen.kt
 +++ b/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/AppSettingsScreen.kt
 @@ -43,7 +43,6 @@ import androidx.compose.material.icons.outlined.Download
@@ -200,7 +202,7 @@ index a8ec04b..68154f7 100644
  import androidx.compose.ui.draw.clip
  import androidx.compose.ui.graphics.Color
  import androidx.compose.ui.platform.LocalContext
-@@ -105,10 +103,7 @@ import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
+@@ -104,10 +102,7 @@ import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
  import io.nekohasekai.sfa.constant.Status
  import io.nekohasekai.sfa.database.Settings
  import io.nekohasekai.sfa.ktx.clipboardText
@@ -211,7 +213,7 @@ index a8ec04b..68154f7 100644
  import io.nekohasekai.sfa.utils.HookStatusClient
  import io.nekohasekai.sfa.vendor.Vendor
  import io.nekohasekai.sfa.xposed.XposedActivation
-@@ -146,10 +141,6 @@ fun AppSettingsScreen(
+@@ -145,10 +140,6 @@ fun AppSettingsScreen(
      val hasUpdate by UpdateState.hasUpdate
      val updateInfo by UpdateState.updateInfo
      val isChecking by UpdateState.isChecking
@@ -222,7 +224,7 @@ index a8ec04b..68154f7 100644
      var showGitHubTokenDialog by remember { mutableStateOf(false) }
      var githubToken by remember { mutableStateOf(Settings.githubToken) }
      var checkUpdateEnabled by remember { mutableStateOf(Settings.checkUpdateEnabled) }
-@@ -236,36 +227,6 @@ fun AppSettingsScreen(
+@@ -235,36 +226,6 @@ fun AppSettingsScreen(
          }
      }
  
@@ -259,7 +261,7 @@ index a8ec04b..68154f7 100644
      if (showGitHubTokenDialog) {
          GitHubTokenDialog(
              currentToken = githubToken,
-@@ -801,25 +762,11 @@ fun AppSettingsScreen(
+@@ -800,25 +761,11 @@ fun AppSettingsScreen(
              ),
          ) {
              Column {
@@ -287,7 +289,7 @@ index a8ec04b..68154f7 100644
                              if (silentInstallEnabled) {
                                  count += 1
                                  if (silentInstallMethod == "SHIZUKU" && !isMethodAvailable) {
-@@ -830,9 +777,6 @@ fun AppSettingsScreen(
+@@ -829,9 +776,6 @@ fun AppSettingsScreen(
                                  }
                              }
                          }
@@ -297,7 +299,7 @@ index a8ec04b..68154f7 100644
                          count
                      }
  
-@@ -848,76 +792,7 @@ fun AppSettingsScreen(
+@@ -847,76 +791,7 @@ fun AppSettingsScreen(
                      }
                  }
  
@@ -374,7 +376,7 @@ index a8ec04b..68154f7 100644
                      ListItem(
                          headlineContent = {
                              Text(
-@@ -949,60 +824,6 @@ fun AppSettingsScreen(
+@@ -948,37 +823,6 @@ fun AppSettingsScreen(
                      )
                  }
  
@@ -387,31 +389,8 @@ index a8ec04b..68154f7 100644
 -                            )
 -                        },
 -                        supportingContent = {
--                            val mirrorUrl = Settings.fdroidMirrorUrl
--                            val mirrorName = remember(mirrorUrl) {
--                                val iter = Libbox.getFDroidMirrors()
--                                var name: String? = null
--                                while (iter.hasNext()) {
--                                    val m = iter.next()
--                                    if (m.url == mirrorUrl) {
--                                        name = m.name
--                                        break
--                                    }
--                                }
--                                if (name == null) {
--                                    val customMirrors = Settings.fdroidCustomMirrors
--                                    for (entry in customMirrors) {
--                                        val parts = entry.split("|", limit = 2)
--                                        if (parts.size == 2 && parts[1] == mirrorUrl) {
--                                            name = parts[0]
--                                            break
--                                        }
--                                    }
--                                }
--                                name ?: mirrorUrl
--                            }
 -                            Text(
--                                mirrorName,
+-                                Settings.fdroidMirror.name,
 -                                style = MaterialTheme.typography.bodyMedium,
 -                            )
 -                        },
@@ -435,7 +414,7 @@ index a8ec04b..68154f7 100644
                  ListItem(
                      headlineContent = {
                          Text(
-@@ -1323,9 +1144,6 @@ fun AppSettingsScreen(
+@@ -1299,9 +1143,6 @@ fun AppSettingsScreen(
                                          } else {
                                              showUpdateAvailableDialog = true
                                          }
@@ -445,7 +424,7 @@ index a8ec04b..68154f7 100644
                                      } catch (e: Exception) {
                                          Log.e("AppSettingsScreen", "checkUpdateAsync failed", e)
                                          UpdateState.setUpdate(null)
-@@ -1379,100 +1197,6 @@ fun AppSettingsScreen(
+@@ -1355,100 +1196,6 @@ fun AppSettingsScreen(
      }
  }
  
@@ -548,10 +527,10 @@ index a8ec04b..68154f7 100644
      currentToken: String,
 diff --git a/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/FDroidMirrorScreen.kt b/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/FDroidMirrorScreen.kt
 deleted file mode 100644
-index cf3f34e..0000000
+index 3a3e88f..0000000
 --- a/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/FDroidMirrorScreen.kt
 +++ /dev/null
-@@ -1,462 +0,0 @@
+@@ -1,437 +0,0 @@
 -package io.nekohasekai.sfa.compose.screen.settings
 -
 -import android.webkit.URLUtil
@@ -610,18 +589,12 @@ index cf3f34e..0000000
 -import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
 -import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
 -import io.nekohasekai.sfa.database.Settings
+-import io.nekohasekai.sfa.update.FDroidMirror
 -import kotlinx.coroutines.Dispatchers
 -import kotlinx.coroutines.async
 -import kotlinx.coroutines.awaitAll
 -import kotlinx.coroutines.launch
 -import kotlinx.coroutines.withContext
--
--private data class MirrorEntry(
--    val url: String,
--    val name: String,
--    val country: String,
--    val isCustom: Boolean = false,
--)
 -
 -@OptIn(ExperimentalMaterial3Api::class)
 -@Composable
@@ -641,7 +614,7 @@ index cf3f34e..0000000
 -    }
 -
 -    val scope = rememberCoroutineScope()
--    var selectedMirrorUrl by remember { mutableStateOf(Settings.fdroidMirrorUrl) }
+-    var selectedMirrorUrl by remember { mutableStateOf(Settings.fdroidMirror.url) }
 -    var isTesting by remember { mutableStateOf(false) }
 -    val latencyResults = remember { mutableStateMapOf<String, Int>() }
 -    val latencyErrors = remember { mutableStateMapOf<String, Boolean>() }
@@ -652,32 +625,16 @@ index cf3f34e..0000000
 -    val invalidUrlMessage = stringResource(R.string.fdroid_mirror_invalid_url)
 -    var customMirrors by remember { mutableStateOf(Settings.fdroidCustomMirrors) }
 -
--    val builtinMirrors = remember {
--        val mirrors = mutableListOf<MirrorEntry>()
--        val iter = Libbox.getFDroidMirrors()
--        while (iter.hasNext()) {
--            val m = iter.next()
--            mirrors.add(MirrorEntry(url = m.url, name = m.name, country = m.country))
--        }
--        mirrors
--    }
--
+-    val builtinMirrors = FDroidMirror.builtin
 -    val parsedCustomMirrors = remember(customMirrors) {
--        customMirrors.map { entry ->
--            val parts = entry.split("|", limit = 2)
--            if (parts.size == 2) {
--                MirrorEntry(url = parts[1], name = parts[0], country = "", isCustom = true)
--            } else {
--                MirrorEntry(url = entry, name = entry, country = "", isCustom = true)
--            }
--        }
+-        customMirrors.associateWith(FDroidMirror::fromCustom)
 -    }
 -
--    val allMirrors = builtinMirrors + parsedCustomMirrors
+-    val allMirrors = builtinMirrors + parsedCustomMirrors.values
 -
--    fun selectMirror(url: String) {
--        selectedMirrorUrl = url
--        Settings.fdroidMirrorUrl = url
+-    fun selectMirror(mirror: FDroidMirror) {
+-        Settings.fdroidMirror = mirror
+-        selectedMirrorUrl = Settings.fdroidMirror.url
 -    }
 -
 -    fun testAllMirrors() {
@@ -690,16 +647,16 @@ index cf3f34e..0000000
 -                    val r = Libbox.pingFDroidMirror(mirror.url)
 -                    withContext(Dispatchers.Main) {
 -                        if (r.latencyMs < 0) {
--                            latencyErrors[r.url] = true
+-                            latencyErrors[mirror.url] = true
 -                        } else {
--                            latencyResults[r.url] = r.latencyMs
+-                            latencyResults[mirror.url] = r.latencyMs
 -                        }
 -                    }
 -                }
 -            }.awaitAll()
 -            val fastest = latencyResults.minByOrNull { it.value }
 -            if (fastest != null) {
--                selectMirror(fastest.key)
+-                selectMirror(allMirrors.first { it.url == fastest.key })
 -            }
 -            isTesting = false
 -        }
@@ -788,7 +745,7 @@ index cf3f34e..0000000
 -                            leadingContent = {
 -                                RadioButton(
 -                                    selected = selectedMirrorUrl == mirror.url,
--                                    onClick = { selectMirror(mirror.url) },
+-                                    onClick = { selectMirror(mirror) },
 -                                )
 -                            },
 -                            trailingContent = {
@@ -800,7 +757,7 @@ index cf3f34e..0000000
 -                            },
 -                            modifier = Modifier
 -                                .clip(shape)
--                                .clickable { selectMirror(mirror.url) },
+-                                .clickable { selectMirror(mirror) },
 -                            colors = ListItemDefaults.colors(
 -                                containerColor = Color.Transparent,
 -                            ),
@@ -828,8 +785,8 @@ index cf3f34e..0000000
 -            ),
 -        ) {
 -            Column {
--                parsedCustomMirrors.forEachIndexed { index, mirror ->
--                    val isLast = index == parsedCustomMirrors.lastIndex && !showAddForm
+-                parsedCustomMirrors.entries.forEachIndexed { index, (encoded, mirror) ->
+-                    val isLast = index == parsedCustomMirrors.size - 1 && !showAddForm
 -                    val shape = when {
 -                        index == 0 && isLast -> RoundedCornerShape(12.dp)
 -                        index == 0 -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
@@ -858,7 +815,7 @@ index cf3f34e..0000000
 -                        leadingContent = {
 -                            RadioButton(
 -                                selected = selectedMirrorUrl == mirror.url,
--                                onClick = { selectMirror(mirror.url) },
+-                                onClick = { selectMirror(mirror) },
 -                            )
 -                        },
 -                        trailingContent = {
@@ -869,14 +826,11 @@ index cf3f34e..0000000
 -                                    latencyErrors = latencyErrors,
 -                                )
 -                                IconButton(onClick = {
--                                    val encoded = "${mirror.name}|${mirror.url}"
 -                                    val newSet = customMirrors.toMutableSet()
 -                                    newSet.remove(encoded)
 -                                    customMirrors = newSet
 -                                    Settings.fdroidCustomMirrors = newSet
--                                    if (selectedMirrorUrl == mirror.url) {
--                                        selectMirror("https://f-droid.org/repo")
--                                    }
+-                                    selectedMirrorUrl = Settings.fdroidMirror.url
 -                                }) {
 -                                    Icon(
 -                                        imageVector = Icons.Outlined.Delete,
@@ -888,7 +842,7 @@ index cf3f34e..0000000
 -                        },
 -                        modifier = Modifier
 -                            .clip(shape)
--                            .clickable { selectMirror(mirror.url) },
+-                            .clickable { selectMirror(mirror) },
 -                        colors = ListItemDefaults.colors(
 -                            containerColor = Color.Transparent,
 -                        ),
@@ -1031,7 +985,7 @@ index 836d0e5..282cf07 100644
      const val SILENT_INSTALL_METHOD = "silent_install_method"
      const val AUTO_UPDATE_ENABLED = "auto_update_enabled"
 diff --git a/app/src/main/java/io/nekohasekai/sfa/database/Settings.kt b/app/src/main/java/io/nekohasekai/sfa/database/Settings.kt
-index ea01530..f656c5d 100644
+index dd65b4b..f656c5d 100644
 --- a/app/src/main/java/io/nekohasekai/sfa/database/Settings.kt
 +++ b/app/src/main/java/io/nekohasekai/sfa/database/Settings.kt
 @@ -4,7 +4,6 @@ import android.os.Build
@@ -1042,10 +996,11 @@ index ea01530..f656c5d 100644
  import io.nekohasekai.sfa.bg.ProxyService
  import io.nekohasekai.sfa.bg.VPNService
  import io.nekohasekai.sfa.constant.Path
-@@ -18,10 +17,10 @@ import io.nekohasekai.sfa.ktx.long
+@@ -18,11 +17,10 @@ import io.nekohasekai.sfa.ktx.long
  import io.nekohasekai.sfa.ktx.map
  import io.nekohasekai.sfa.ktx.string
  import io.nekohasekai.sfa.ktx.stringSet
+-import io.nekohasekai.sfa.update.FDroidMirror
 +import java.io.File
  import kotlinx.coroutines.DelicateCoroutinesApi
  import kotlinx.coroutines.GlobalScope
@@ -1054,7 +1009,7 @@ index ea01530..f656c5d 100644
  
  object Settings {
      @OptIn(DelicateCoroutinesApi::class)
-@@ -41,20 +40,8 @@ object Settings {
+@@ -42,20 +40,8 @@ object Settings {
      var serviceMode by dataStore.string(SettingsKey.SERVICE_MODE) { ServiceMode.NORMAL }
      var startedByUser by dataStore.boolean(SettingsKey.STARTED_BY_USER)
  
@@ -1075,18 +1030,58 @@ index ea01530..f656c5d 100644
      var githubToken by dataStore.string(SettingsKey.GITHUB_TOKEN) { "" }
      var silentInstallEnabled by dataStore.boolean(SettingsKey.SILENT_INSTALL_ENABLED) { false }
      var silentInstallMethod by dataStore.string(SettingsKey.SILENT_INSTALL_METHOD) {
-@@ -64,8 +51,6 @@ object Settings {
+@@ -65,17 +51,6 @@ object Settings {
              "SHIZUKU"
          }
      }
--    var fdroidMirrorUrl by dataStore.string(SettingsKey.FDROID_MIRROR_URL) { "https://f-droid.org/repo" }
 -    var fdroidCustomMirrors by dataStore.stringSet(SettingsKey.FDROID_CUSTOM_MIRRORS) { emptySet() }
+-    var fdroidMirror: FDroidMirror
+-        get() {
+-            val url = dataStore.getString(SettingsKey.FDROID_MIRROR_URL) ?: return FDroidMirror.default
+-            FDroidMirror.builtin.firstOrNull { it.url == url }?.let { return it }
+-            fdroidCustomMirrors.asSequence().map(FDroidMirror::fromCustom).firstOrNull { it.url == url }?.let { return it }
+-            dataStore.remove(SettingsKey.FDROID_MIRROR_URL)
+-            return FDroidMirror.default
+-        }
+-        set(value) = dataStore.putString(SettingsKey.FDROID_MIRROR_URL, value.url)
+-
      var autoUpdateEnabled by dataStore.boolean(SettingsKey.AUTO_UPDATE_ENABLED) { false }
      var dynamicNotification by dataStore.boolean(SettingsKey.DYNAMIC_NOTIFICATION) { true }
      var disableDeprecatedWarnings by dataStore.boolean(SettingsKey.DISABLE_DEPRECATED_WARNINGS) { false }
+diff --git a/app/src/main/java/io/nekohasekai/sfa/update/FDroidMirror.kt b/app/src/main/java/io/nekohasekai/sfa/update/FDroidMirror.kt
+deleted file mode 100644
+index ad8341f..0000000
+--- a/app/src/main/java/io/nekohasekai/sfa/update/FDroidMirror.kt
++++ /dev/null
+@@ -1,25 +0,0 @@
+-package io.nekohasekai.sfa.update
+-
+-import io.nekohasekai.libbox.Libbox
+-
+-data class FDroidMirror(
+-    val url: String,
+-    val name: String,
+-    val country: String = "",
+-) {
+-    companion object {
+-        val builtin by lazy {
+-            buildList {
+-                val mirrors = Libbox.getFDroidMirrors()
+-                while (mirrors.hasNext()) {
+-                    val mirror = mirrors.next()
+-                    add(FDroidMirror(mirror.url, mirror.name, mirror.country))
+-                }
+-            }
+-        }
+-
+-        val default by lazy { builtin.first { it.url == "https://f-droid.org/repo" } }
+-
+-        fun fromCustom(entry: String) = FDroidMirror(entry.substringAfter('|'), entry.substringBefore('|'))
+-    }
+-}
 diff --git a/app/src/main/java/io/nekohasekai/sfa/update/FDroidUpdateChecker.kt b/app/src/main/java/io/nekohasekai/sfa/update/FDroidUpdateChecker.kt
 deleted file mode 100644
-index 98af76f..0000000
+index d269cca..0000000
 --- a/app/src/main/java/io/nekohasekai/sfa/update/FDroidUpdateChecker.kt
 +++ /dev/null
 @@ -1,27 +0,0 @@
@@ -1102,7 +1097,7 @@ index 98af76f..0000000
 -    @Suppress("DEPRECATION")
 -    val versionCode = context.packageManager.getPackageInfo(packageName, 0).versionCode
 -    val result = Libbox.checkFDroidUpdate(
--        Settings.fdroidMirrorUrl,
+-        Settings.fdroidMirror.url,
 -        packageName,
 -        versionCode,
 -        context.cacheDir.absolutePath,

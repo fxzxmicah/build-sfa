@@ -1,4 +1,4 @@
-From 415a893e7c6fc4133c16a7a8003ab4711a2f55d8 Mon Sep 17 00:00:00 2001
+From 56974fa6de900f46aa301c0bc0fcf887b9bf4a31 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Thu, 12 Nov 2026 23:30:47 +0800
 Subject: [PATCH] vpn: surface Lockdown status and constraints
@@ -178,7 +178,7 @@ index fad2b8f..ac0e9fe 100644
                  while (inet6RouteExcludeAddress.hasNext()) {
                      builder.excludeRoute(inet6RouteExcludeAddress.next().toIpPrefix())
 diff --git a/app/src/main/java/io/nekohasekai/sfa/compose/MainActivity.kt b/app/src/main/java/io/nekohasekai/sfa/compose/MainActivity.kt
-index bd07897..e5ff139 100644
+index 5a36e32..ad9c746 100644
 --- a/app/src/main/java/io/nekohasekai/sfa/compose/MainActivity.kt
 +++ b/app/src/main/java/io/nekohasekai/sfa/compose/MainActivity.kt
 @@ -2,12 +2,15 @@ package io.nekohasekai.sfa.compose
@@ -450,7 +450,7 @@ index 5d4a399..0496e78 100644
      val focusManager = LocalFocusManager.current
      val coroutineScope = rememberCoroutineScope()
 diff --git a/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/ProfileOverrideScreen.kt b/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/ProfileOverrideScreen.kt
-index 762812b..d9daba4 100644
+index c5340c7..b768c33 100644
 --- a/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/ProfileOverrideScreen.kt
 +++ b/app/src/main/java/io/nekohasekai/sfa/compose/screen/settings/ProfileOverrideScreen.kt
 @@ -47,6 +47,7 @@ import androidx.compose.runtime.remember

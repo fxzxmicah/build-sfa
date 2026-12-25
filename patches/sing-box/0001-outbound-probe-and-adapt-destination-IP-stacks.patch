@@ -1,4 +1,4 @@
-From ce7250c2235b96247ce03179676ce38e590e6f41 Mon Sep 17 00:00:00 2001
+From fc6c2a4d3e51d6415ee663822267e046c5d4ba09 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 00:00:02 +0800
 Subject: [PATCH] outbound: probe and adapt destination IP stacks
@@ -16,7 +16,7 @@ Subject: [PATCH] outbound: probe and adapt destination IP stacks
  daemon/started_service.go                 |  28 +-
  daemon/started_service.pb.go              | 738 ++++++++++++++--------
  daemon/started_service.proto              |  17 +
- dns/ip_stack_test.go                      | 269 ++++++++
+ dns/ip_stack_test.go                      | 268 ++++++++
  dns/router.go                             | 155 +++--
  docs/configuration/outbound/urltest.md    |  39 +-
  docs/configuration/outbound/urltest.zh.md |  28 +-
@@ -28,7 +28,7 @@ Subject: [PATCH] outbound: probe and adapt destination IP stacks
  route/ip_stack_test.go                    |  91 +++
  route/route.go                            |   5 +
  route/router.go                           |   3 +
- 24 files changed, 1867 insertions(+), 500 deletions(-)
+ 24 files changed, 1866 insertions(+), 500 deletions(-)
  create mode 100644 adapter/ip_stack.go
  create mode 100644 adapter/ip_stack_test.go
  create mode 100644 common/urltest/history.go
@@ -41,13 +41,13 @@ Subject: [PATCH] outbound: probe and adapt destination IP stacks
  create mode 100644 route/ip_stack_test.go
 
 diff --git a/adapter/dns.go b/adapter/dns.go
-index 2cd726e..3ae535b 100644
+index 17ba51e..13ea1b0 100644
 --- a/adapter/dns.go
 +++ b/adapter/dns.go
-@@ -21,6 +21,7 @@ type DNSRouter interface {
+@@ -20,6 +20,7 @@ type DNSRouter interface {
+ 	Lookup(ctx context.Context, domain string, options DNSQueryOptions) ([]netip.Addr, error)
  	ClearCache()
  	LookupReverseMapping(ip netip.Addr) (string, bool)
- 	LookupECHPublicName(domain string) string
 +	LookupRelatedAddresses(ctx context.Context, ip netip.Addr) ([]netip.Addr, error)
  	ResetNetwork()
  }
@@ -1916,10 +1916,10 @@ index 2c27937..d15bb61 100644
 +}
 diff --git a/dns/ip_stack_test.go b/dns/ip_stack_test.go
 new file mode 100644
-index 0000000..c48b00c
+index 0000000..31fb58b
 --- /dev/null
 +++ b/dns/ip_stack_test.go
-@@ -0,0 +1,269 @@
+@@ -0,0 +1,268 @@
 +package dns
 +
 +import (
@@ -1969,7 +1969,6 @@ index 0000000..c48b00c
 +		t.Fatal("internal association enabled public reverse mapping")
 +	}
 +	router.dnsReverseMapping = common.Must1(freelru.New[netip.Addr, string](16, maphash.NewHasher[netip.Addr]().Hash32, true))
-+	router.dnsECHPublicNames = common.Must1(freelru.New[string, string](16, maphash.NewHasher[string]().Hash32, true))
 +	router.recordReverseMapping(mapping.query, response, nil)
 +	if domain, loaded := router.LookupReverseMapping(ip); !loaded || domain != "www.example" {
 +		t.Fatal("public reverse mapping changed its domain semantics")
@@ -2190,18 +2189,18 @@ index 0000000..c48b00c
 +	}
 +}
 diff --git a/dns/router.go b/dns/router.go
-index 9834ad6..2740ad1 100644
+index 94855fd..145ffeb 100644
 --- a/dns/router.go
 +++ b/dns/router.go
-@@ -47,6 +47,7 @@ type Router struct {
+@@ -45,6 +45,7 @@ type Router struct {
  	rawRules              []option.DNSRule
  	rules                 []adapter.DNSRule
  	defaultDomainStrategy C.DomainStrategy
 +	addressMapping        *freelru.Cache[netip.Addr, dnsAddressMapping]
  	dnsReverseMapping     *freelru.Cache[netip.Addr, string]
- 	dnsECHPublicNames     *freelru.Cache[string, string]
  	platformInterface     adapter.PlatformInterface
-@@ -56,6 +57,13 @@ type Router struct {
+ 	legacyDNSMode         bool
+@@ -53,6 +54,13 @@ type Router struct {
  	closing               bool
  }
  
@@ -2215,15 +2214,15 @@ index 9834ad6..2740ad1 100644
  func NewRouter(ctx context.Context, logFactory log.Factory, options option.DNSOptions) (*Router, error) {
  	router := &Router{
  		ctx:                   ctx,
-@@ -124,6 +132,7 @@ func NewRouter(ctx context.Context, logFactory log.Factory, options option.DNSOp
- 	}) {
- 		router.dnsECHPublicNames = common.Must1(freelru.New[string, string](1024, maphash.NewHasher[string]().Hash32, true))
+@@ -116,6 +124,7 @@ func NewRouter(ctx context.Context, logFactory log.Factory, options option.DNSOp
+ 	if options.ReverseMapping {
+ 		router.dnsReverseMapping = common.Must1(freelru.New[netip.Addr, string](1024, maphash.NewHasher[netip.Addr]().Hash32, true))
  	}
 +	router.addressMapping = common.Must1(freelru.New[netip.Addr, dnsAddressMapping](max(options.DNSClientOptions.CacheCapacity, 1024), maphash.NewHasher[netip.Addr]().Hash32, true))
  	return router, nil
  }
  
-@@ -432,6 +441,7 @@ func (r *Router) logRuleMatch(ctx context.Context, ruleIndex int, currentRule ad
+@@ -424,6 +433,7 @@ func (r *Router) logRuleMatch(ctx context.Context, ruleIndex int, currentRule ad
  type exchangeWithRulesResult struct {
  	response     *mDNS.Msg
  	transport    adapter.DNSTransport
@@ -2231,7 +2230,7 @@ index 9834ad6..2740ad1 100644
  	rejectAction *R.RuleActionReject
  	err          error
  }
-@@ -445,7 +455,7 @@ type dnsRuleWalkState struct {
+@@ -437,7 +447,7 @@ type dnsRuleWalkState struct {
  	anonymousFuture  *dnsEvaluatedFuture
  	namedFutures     map[string]*dnsEvaluatedFuture
  	namedResponses   map[string]*mDNS.Msg
@@ -2240,7 +2239,7 @@ index 9834ad6..2740ad1 100644
  	futures          []*dnsEvaluatedFuture
  	armedRules       []*dnsArmedRule
  	terminalFuture   *dnsEvaluatedFuture
-@@ -464,6 +474,7 @@ type dnsEvaluatedFuture struct {
+@@ -456,6 +466,7 @@ type dnsEvaluatedFuture struct {
  	tag       string
  	terminal  bool
  	transport adapter.DNSTransport
@@ -2248,7 +2247,7 @@ index 9834ad6..2740ad1 100644
  	cancel    context.CancelFunc
  	done      chan struct{}
  	response  *mDNS.Msg
-@@ -517,11 +528,12 @@ func (r *Router) launchDNSEvaluate(ctx context.Context, state *dnsRuleWalkState,
+@@ -509,11 +520,12 @@ func (r *Router) launchDNSEvaluate(ctx context.Context, state *dnsRuleWalkState,
  	future := &dnsEvaluatedFuture{
  		tag:       tag,
  		transport: transport,
@@ -2262,7 +2261,7 @@ index 9834ad6..2740ad1 100644
  		future.response = response
  		future.err = err
  		close(future.done)
-@@ -549,10 +561,15 @@ func (r *Router) settleDNSFutures(ctx context.Context, message *mDNS.Msg, state
+@@ -541,10 +553,15 @@ func (r *Router) settleDNSFutures(ctx context.Context, message *mDNS.Msg, state
  		maps.Copy(newResponses, state.namedResponses)
  		newResponses[future.tag] = future.view()
  		state.namedResponses = newResponses
@@ -2282,7 +2281,7 @@ index 9834ad6..2740ad1 100644
  	}
  }
  
-@@ -696,10 +713,7 @@ func (r *Router) walkDNSRules(ctx context.Context, rules []adapter.DNSRule, mess
+@@ -688,10 +705,7 @@ func (r *Router) walkDNSRules(ctx context.Context, rules []adapter.DNSRule, mess
  						err: E.New(dnsRespondMissingResponseMessage),
  					}, nil
  				}
@@ -2294,7 +2293,7 @@ index 9834ad6..2740ad1 100644
  			}
  			if !hasBindings {
  				if future := state.anonymousFuture; future != nil && !future.resolved() {
-@@ -715,6 +729,7 @@ func (r *Router) walkDNSRules(ctx context.Context, rules []adapter.DNSRule, mess
+@@ -707,6 +721,7 @@ func (r *Router) walkDNSRules(ctx context.Context, rules []adapter.DNSRule, mess
  			return exchangeWithRulesResult{
  				response:  response,
  				transport: state.anonymousFuture.transport,
@@ -2302,7 +2301,7 @@ index 9834ad6..2740ad1 100644
  			}, nil
  		case *R.RuleActionDNSRoute:
  			queryOptions := state.effectiveOptions
-@@ -849,16 +864,20 @@ func (r *Router) sweepArmedDNSRules(ctx context.Context, message *mDNS.Msg, stat
+@@ -841,16 +856,20 @@ func (r *Router) sweepArmedDNSRules(ctx context.Context, message *mDNS.Msg, stat
  			var (
  				response  *mDNS.Msg
  				transport adapter.DNSTransport
@@ -2324,7 +2323,7 @@ index 9834ad6..2740ad1 100644
  			}
  			if response == nil {
  				return exchangeWithRulesResult{
-@@ -868,6 +887,7 @@ func (r *Router) sweepArmedDNSRules(ctx context.Context, message *mDNS.Msg, stat
+@@ -860,6 +879,7 @@ func (r *Router) sweepArmedDNSRules(ctx context.Context, message *mDNS.Msg, stat
  			return exchangeWithRulesResult{
  				response:  response,
  				transport: transport,
@@ -2332,7 +2331,7 @@ index 9834ad6..2740ad1 100644
  			}, nil, true
  		case *R.RuleActionDNSRoute:
  			queryOptions := armed.options
-@@ -917,13 +937,16 @@ func (r *Router) finishPendingExchange(ctx context.Context, message *mDNS.Msg, s
+@@ -909,13 +929,16 @@ func (r *Router) finishPendingExchange(ctx context.Context, message *mDNS.Msg, s
  		return exchangeWithRulesResult{
  			response:  pending.future.view(),
  			transport: pending.future.transport,
@@ -2350,7 +2349,7 @@ index 9834ad6..2740ad1 100644
  		err:       err,
  	}
  }
-@@ -939,10 +962,12 @@ func (r *Router) exchangeWithRulesAsync(ctx context.Context, rules []adapter.DNS
+@@ -931,10 +954,12 @@ func (r *Router) exchangeWithRulesAsync(ctx context.Context, rules []adapter.DNS
  	if suspension.pending != nil && suspension.pending.future == nil {
  		cancelDNSFutures(state)
  		pending := suspension.pending
@@ -2364,7 +2363,7 @@ index 9834ad6..2740ad1 100644
  				err:       err,
  			})
  		})
-@@ -1126,6 +1151,27 @@ func (r *Router) prepareExchange(ctx context.Context, message *mDNS.Msg) (*dnsEx
+@@ -1118,6 +1143,27 @@ func (r *Router) prepareExchange(ctx context.Context, message *mDNS.Msg) (*dnsEx
  	}, nil, nil
  }
  
@@ -2390,10 +2389,10 @@ index 9834ad6..2740ad1 100644
 +}
 +
  func (r *Router) recordReverseMapping(message *mDNS.Msg, response *mDNS.Msg, transport adapter.DNSTransport) {
- 	if r.dnsECHPublicNames == nil || len(message.Question) == 0 || response == nil || response.Rcode != mDNS.RcodeSuccess {
+ 	if r.dnsReverseMapping == nil || len(message.Question) == 0 || response == nil || response.Rcode != mDNS.RcodeSuccess {
  		return
-@@ -1212,7 +1258,7 @@ func echPublicName(record *mDNS.HTTPS) string {
- 	return ""
+@@ -1148,7 +1194,7 @@ func (r *Router) recordReverseMapping(message *mDNS.Msg, response *mDNS.Msg, tra
+ 	}
  }
  
 -func (r *Router) exchangeLegacy(ctx context.Context, exchangeCtx *dnsExchangeContext, message *mDNS.Msg, options adapter.DNSQueryOptions) (*mDNS.Msg, adapter.DNSTransport, error) {
@@ -2401,7 +2400,7 @@ index 9834ad6..2740ad1 100644
  	var (
  		transport adapter.DNSTransport
  		rule      adapter.DNSRule
-@@ -1228,23 +1274,24 @@ func (r *Router) exchangeLegacy(ctx context.Context, exchangeCtx *dnsExchangeCon
+@@ -1164,23 +1210,24 @@ func (r *Router) exchangeLegacy(ctx context.Context, exchangeCtx *dnsExchangeCon
  			case *R.RuleActionReject:
  				switch action.Method {
  				case C.RuleActionRejectMethodDefault:
@@ -2431,7 +2430,7 @@ index 9834ad6..2740ad1 100644
  		var rejected bool
  		if err != nil {
  			if errors.Is(err, ErrResponseRejectedCached) {
-@@ -1262,7 +1309,7 @@ func (r *Router) exchangeLegacy(ctx context.Context, exchangeCtx *dnsExchangeCon
+@@ -1198,7 +1245,7 @@ func (r *Router) exchangeLegacy(ctx context.Context, exchangeCtx *dnsExchangeCon
  		if responseCheck != nil && rejected {
  			continue
  		}
@@ -2440,7 +2439,7 @@ index 9834ad6..2740ad1 100644
  	}
  }
  
-@@ -1272,29 +1319,26 @@ func (r *Router) Exchange(ctx context.Context, message *mDNS.Msg, options adapte
+@@ -1208,29 +1255,26 @@ func (r *Router) Exchange(ctx context.Context, message *mDNS.Msg, options adapte
  		return earlyResponse, err
  	}
  	ctx = exchangeCtx.ctx
@@ -2482,7 +2481,7 @@ index 9834ad6..2740ad1 100644
  }
  
  func (r *Router) ExchangeAsync(ctx context.Context, message *mDNS.Msg, options adapter.DNSQueryOptions, callback func(response *mDNS.Msg, err error)) {
-@@ -1306,33 +1350,33 @@ func (r *Router) ExchangeAsync(ctx context.Context, message *mDNS.Msg, options a
+@@ -1242,33 +1286,33 @@ func (r *Router) ExchangeAsync(ctx context.Context, message *mDNS.Msg, options a
  	ctx = exchangeCtx.ctx
  	if options.Transport != nil {
  		transport := options.Transport
@@ -2526,7 +2525,7 @@ index 9834ad6..2740ad1 100644
  }
  
  func (r *Router) Lookup(ctx context.Context, domain string, options adapter.DNSQueryOptions) ([]netip.Addr, error) {
-@@ -1466,6 +1510,7 @@ func (r *Router) ClearCache() {
+@@ -1402,6 +1446,7 @@ func (r *Router) ClearCache() {
  		r.platformInterface.ClearDNSCache()
  	}
  	service.FromContext[adapter.NetworkManager](r.ctx).FlushSystemDNSCache()
@@ -2534,8 +2533,8 @@ index 9834ad6..2740ad1 100644
  	if r.dnsReverseMapping != nil {
  		r.dnsReverseMapping.Purge()
  	}
-@@ -1490,6 +1535,26 @@ func (r *Router) LookupECHPublicName(domain string) string {
- 	return publicName
+@@ -1415,6 +1460,26 @@ func (r *Router) LookupReverseMapping(ip netip.Addr) (string, bool) {
+ 	return domain, loaded
  }
  
 +func (r *Router) LookupRelatedAddresses(ctx context.Context, ip netip.Addr) ([]netip.Addr, error) {
@@ -3035,7 +3034,7 @@ index 0000000..7e3519c
 +	}
 +}
 diff --git a/route/route.go b/route/route.go
-index 729deba..c2153e1 100644
+index ebb4fcc..01a5ba9 100644
 --- a/route/route.go
 +++ b/route/route.go
 @@ -160,6 +160,7 @@ func (r *Router) routeConnection(ctx context.Context, conn net.Conn, metadata ad
