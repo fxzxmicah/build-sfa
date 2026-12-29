@@ -1,4 +1,4 @@
-From 56974fa6de900f46aa301c0bc0fcf887b9bf4a31 Mon Sep 17 00:00:00 2001
+From 9ef7b1694813bc899a4bfac0e504ba5f63eb9e70 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Thu, 12 Nov 2026 23:30:47 +0800
 Subject: [PATCH] vpn: surface Lockdown status and constraints

@@ -1,4 +1,4 @@
-From aff6639a2d648741b8e66378aca11d0b4808c899 Mon Sep 17 00:00:00 2001
+From 795bd4702103f61e8273b6f8195e92f577828160 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 23:22:50 +0800
 Subject: [PATCH] build: follow stable Go toolchain selection
@@ -8,7 +8,7 @@ Subject: [PATCH] build: follow stable Go toolchain selection
  1 file changed, 2 insertions(+)
 
 diff --git a/go.mod b/go.mod
-index 6caaa93..8cd218c 100644
+index fe45ab4..cf8181b 100644
 --- a/go.mod
 +++ b/go.mod
 @@ -2,6 +2,8 @@ module github.com/sagernet/sing-box
