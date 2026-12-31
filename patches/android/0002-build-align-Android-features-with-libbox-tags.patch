@@ -1,4 +1,4 @@
-From 547c3bb54f8ae2cf7be18070a162beee1ed68b67 Mon Sep 17 00:00:00 2001
+From a6c4b06cf3e19a1429467d385fc54c9586797466 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Wed, 2 Sep 2026 03:07:50 +0800
 Subject: [PATCH] build: align Android features with libbox tags

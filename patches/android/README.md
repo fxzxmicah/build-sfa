@@ -120,3 +120,10 @@ References:
 
 The patch is exported from the Android source repository's downstream commit
 with `git format-patch`; this document is maintained separately.
+
+## 0004: Outbound IP Stack Availability
+
+Adds an IPv4 dot and an IPv6 dot beside the outbound type. Each is green when
+TCP and UDP are both available, red when both are unavailable, and yellow when
+only one is available. A family with either result unknown has no dot.
+Without core `with_quic` support, the dots reflect TCP availability alone.

@@ -1,4 +1,4 @@
-From d2921ef92b12aac6d1faa133733ec430d5638f9d Mon Sep 17 00:00:00 2001
+From 6a99c749aabf4a3c6c63788c9642848c0f684179 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Fri, 27 Nov 2026 00:00:02 +0800
 Subject: [PATCH] outbound: probe and adapt destination IP stacks
@@ -13,13 +13,13 @@ Subject: [PATCH] outbound: probe and adapt destination IP stacks
  common/urltest/http3_stub.go              |  16 +
  common/urltest/ip_stack_test.go           | 161 +++++
  common/urltest/urltest.go                 | 338 ++++++----
- daemon/started_service.go                 |  28 +-
+ daemon/started_service.go                 |  23 +-
  daemon/started_service.pb.go              | 738 ++++++++++++++--------
  daemon/started_service.proto              |  17 +
  dns/ip_stack_test.go                      | 268 ++++++++
  dns/router.go                             | 155 +++--
- docs/configuration/outbound/urltest.md    |  39 +-
- docs/configuration/outbound/urltest.zh.md |  28 +-
+ docs/configuration/outbound/urltest.md    |  35 +-
+ docs/configuration/outbound/urltest.zh.md |  26 +-
  experimental/clashapi/proxies.go          |  11 +-
  experimental/clashapi/server.go           |   7 +-
  experimental/libbox/command_types.go      |  39 +-
@@ -28,7 +28,7 @@ Subject: [PATCH] outbound: probe and adapt destination IP stacks
  route/ip_stack_test.go                    |  91 +++
  route/route.go                            |   5 +
  route/router.go                           |   3 +
- 24 files changed, 1866 insertions(+), 500 deletions(-)
+ 24 files changed, 1857 insertions(+), 498 deletions(-)
  create mode 100644 adapter/ip_stack.go
  create mode 100644 adapter/ip_stack_test.go
  create mode 100644 common/urltest/history.go
@@ -981,7 +981,7 @@ index 73cf13c..79bba82 100644
 +	return 0, false
  }
 diff --git a/daemon/started_service.go b/daemon/started_service.go
-index ca091ff..16c1c14 100644
+index b878305..e5752c7 100644
 --- a/daemon/started_service.go
 +++ b/daemon/started_service.go
 @@ -621,6 +621,7 @@ func (s *StartedService) readGroups() *Groups {
@@ -1027,18 +1027,6 @@ index ca091ff..16c1c14 100644
 +					IpStack: outboundIPStack(historyStorage, ob),
  				}
  				if history := historyStorage.LoadURLTestHistory(group.RealTag(ob, N.NetworkTCP)); history != nil {
- 					item.UrlTestTime = history.Time.Unix()
-@@ -1185,8 +1204,9 @@ func (s *StartedService) SubscribeOutbounds(_ *emptypb.Empty, server grpc.Server
- 			}
- 			for _, ep := range boxService.endpointManager.Endpoints() {
- 				item := &GroupItem{
--					Tag:  ep.Tag(),
--					Type: ep.Type(),
-+					Tag:     ep.Tag(),
-+					Type:    ep.Type(),
-+					IpStack: outboundIPStack(historyStorage, ep),
- 				}
- 				if history := historyStorage.LoadURLTestHistory(group.RealTag(ep, N.NetworkTCP)); history != nil {
  					item.UrlTestTime = history.Time.Unix()
 diff --git a/daemon/started_service.pb.go b/daemon/started_service.pb.go
 index 894063c..a05980b 100644
@@ -2189,7 +2177,7 @@ index 0000000..31fb58b
 +	}
 +}
 diff --git a/dns/router.go b/dns/router.go
-index 17bc17e..7990306 100644
+index 6130dd1..a9f39f2 100644
 --- a/dns/router.go
 +++ b/dns/router.go
 @@ -45,6 +45,7 @@ type Router struct {
@@ -2222,7 +2210,7 @@ index 17bc17e..7990306 100644
  	return router, nil
  }
  
-@@ -424,6 +433,7 @@ func (r *Router) logRuleMatch(ctx context.Context, ruleIndex int, currentRule ad
+@@ -425,6 +434,7 @@ func (r *Router) logRuleMatch(ctx context.Context, ruleIndex int, currentRule ad
  type exchangeWithRulesResult struct {
  	response     *mDNS.Msg
  	transport    adapter.DNSTransport
@@ -2230,7 +2218,7 @@ index 17bc17e..7990306 100644
  	rejectAction *R.RuleActionReject
  	err          error
  }
-@@ -437,7 +447,7 @@ type dnsRuleWalkState struct {
+@@ -438,7 +448,7 @@ type dnsRuleWalkState struct {
  	anonymousFuture  *dnsEvaluatedFuture
  	namedFutures     map[string]*dnsEvaluatedFuture
  	namedResponses   map[string]*mDNS.Msg
@@ -2239,7 +2227,7 @@ index 17bc17e..7990306 100644
  	futures          []*dnsEvaluatedFuture
  	armedRules       []*dnsArmedRule
  	terminalFuture   *dnsEvaluatedFuture
-@@ -456,6 +466,7 @@ type dnsEvaluatedFuture struct {
+@@ -457,6 +467,7 @@ type dnsEvaluatedFuture struct {
  	tag       string
  	terminal  bool
  	transport adapter.DNSTransport
@@ -2247,7 +2235,7 @@ index 17bc17e..7990306 100644
  	cancel    context.CancelFunc
  	done      chan struct{}
  	response  *mDNS.Msg
-@@ -509,11 +520,12 @@ func (r *Router) launchDNSEvaluate(ctx context.Context, state *dnsRuleWalkState,
+@@ -510,11 +521,12 @@ func (r *Router) launchDNSEvaluate(ctx context.Context, state *dnsRuleWalkState,
  	future := &dnsEvaluatedFuture{
  		tag:       tag,
  		transport: transport,
@@ -2261,7 +2249,7 @@ index 17bc17e..7990306 100644
  		future.response = response
  		future.err = err
  		close(future.done)
-@@ -541,10 +553,15 @@ func (r *Router) settleDNSFutures(ctx context.Context, message *mDNS.Msg, state
+@@ -542,10 +554,15 @@ func (r *Router) settleDNSFutures(ctx context.Context, message *mDNS.Msg, state
  		maps.Copy(newResponses, state.namedResponses)
  		newResponses[future.tag] = future.view()
  		state.namedResponses = newResponses
@@ -2281,7 +2269,7 @@ index 17bc17e..7990306 100644
  	}
  }
  
-@@ -688,10 +705,7 @@ func (r *Router) walkDNSRules(ctx context.Context, rules []adapter.DNSRule, mess
+@@ -689,10 +706,7 @@ func (r *Router) walkDNSRules(ctx context.Context, rules []adapter.DNSRule, mess
  						err: E.New(dnsRespondMissingResponseMessage),
  					}, nil
  				}
@@ -2293,7 +2281,7 @@ index 17bc17e..7990306 100644
  			}
  			if !hasBindings {
  				if future := state.anonymousFuture; future != nil && !future.resolved() {
-@@ -707,6 +721,7 @@ func (r *Router) walkDNSRules(ctx context.Context, rules []adapter.DNSRule, mess
+@@ -708,6 +722,7 @@ func (r *Router) walkDNSRules(ctx context.Context, rules []adapter.DNSRule, mess
  			return exchangeWithRulesResult{
  				response:  response,
  				transport: state.anonymousFuture.transport,
@@ -2301,7 +2289,7 @@ index 17bc17e..7990306 100644
  			}, nil
  		case *R.RuleActionDNSRoute:
  			queryOptions := state.effectiveOptions
-@@ -841,16 +856,20 @@ func (r *Router) sweepArmedDNSRules(ctx context.Context, message *mDNS.Msg, stat
+@@ -842,16 +857,20 @@ func (r *Router) sweepArmedDNSRules(ctx context.Context, message *mDNS.Msg, stat
  			var (
  				response  *mDNS.Msg
  				transport adapter.DNSTransport
@@ -2323,7 +2311,7 @@ index 17bc17e..7990306 100644
  			}
  			if response == nil {
  				return exchangeWithRulesResult{
-@@ -860,6 +879,7 @@ func (r *Router) sweepArmedDNSRules(ctx context.Context, message *mDNS.Msg, stat
+@@ -861,6 +880,7 @@ func (r *Router) sweepArmedDNSRules(ctx context.Context, message *mDNS.Msg, stat
  			return exchangeWithRulesResult{
  				response:  response,
  				transport: transport,
@@ -2331,7 +2319,7 @@ index 17bc17e..7990306 100644
  			}, nil, true
  		case *R.RuleActionDNSRoute:
  			queryOptions := armed.options
-@@ -909,13 +929,16 @@ func (r *Router) finishPendingExchange(ctx context.Context, message *mDNS.Msg, s
+@@ -910,13 +930,16 @@ func (r *Router) finishPendingExchange(ctx context.Context, message *mDNS.Msg, s
  		return exchangeWithRulesResult{
  			response:  pending.future.view(),
  			transport: pending.future.transport,
@@ -2349,7 +2337,7 @@ index 17bc17e..7990306 100644
  		err:       err,
  	}
  }
-@@ -931,10 +954,12 @@ func (r *Router) exchangeWithRulesAsync(ctx context.Context, rules []adapter.DNS
+@@ -932,10 +955,12 @@ func (r *Router) exchangeWithRulesAsync(ctx context.Context, rules []adapter.DNS
  	if suspension.pending != nil && suspension.pending.future == nil {
  		cancelDNSFutures(state)
  		pending := suspension.pending
@@ -2363,7 +2351,7 @@ index 17bc17e..7990306 100644
  				err:       err,
  			})
  		})
-@@ -1118,6 +1143,27 @@ func (r *Router) prepareExchange(ctx context.Context, message *mDNS.Msg) (*dnsEx
+@@ -1119,6 +1144,27 @@ func (r *Router) prepareExchange(ctx context.Context, message *mDNS.Msg) (*dnsEx
  	}, nil, nil
  }
  
@@ -2391,7 +2379,7 @@ index 17bc17e..7990306 100644
  func (r *Router) recordReverseMapping(message *mDNS.Msg, response *mDNS.Msg, transport adapter.DNSTransport) {
  	if r.dnsReverseMapping == nil || len(message.Question) == 0 || response == nil || response.Rcode != mDNS.RcodeSuccess {
  		return
-@@ -1148,7 +1194,7 @@ func (r *Router) recordReverseMapping(message *mDNS.Msg, response *mDNS.Msg, tra
+@@ -1149,7 +1195,7 @@ func (r *Router) recordReverseMapping(message *mDNS.Msg, response *mDNS.Msg, tra
  	}
  }
  
@@ -2400,7 +2388,7 @@ index 17bc17e..7990306 100644
  	var (
  		transport adapter.DNSTransport
  		rule      adapter.DNSRule
-@@ -1164,23 +1210,24 @@ func (r *Router) exchangeLegacy(ctx context.Context, exchangeCtx *dnsExchangeCon
+@@ -1165,23 +1211,24 @@ func (r *Router) exchangeLegacy(ctx context.Context, exchangeCtx *dnsExchangeCon
  			case *R.RuleActionReject:
  				switch action.Method {
  				case C.RuleActionRejectMethodDefault:
@@ -2430,7 +2418,7 @@ index 17bc17e..7990306 100644
  		var rejected bool
  		if err != nil {
  			if errors.Is(err, ErrResponseRejectedCached) {
-@@ -1198,7 +1245,7 @@ func (r *Router) exchangeLegacy(ctx context.Context, exchangeCtx *dnsExchangeCon
+@@ -1199,7 +1246,7 @@ func (r *Router) exchangeLegacy(ctx context.Context, exchangeCtx *dnsExchangeCon
  		if responseCheck != nil && rejected {
  			continue
  		}
@@ -2439,7 +2427,7 @@ index 17bc17e..7990306 100644
  	}
  }
  
-@@ -1208,29 +1255,26 @@ func (r *Router) Exchange(ctx context.Context, message *mDNS.Msg, options adapte
+@@ -1209,29 +1256,26 @@ func (r *Router) Exchange(ctx context.Context, message *mDNS.Msg, options adapte
  		return earlyResponse, err
  	}
  	ctx = exchangeCtx.ctx
@@ -2481,7 +2469,7 @@ index 17bc17e..7990306 100644
  }
  
  func (r *Router) ExchangeAsync(ctx context.Context, message *mDNS.Msg, options adapter.DNSQueryOptions, callback func(response *mDNS.Msg, err error)) {
-@@ -1242,33 +1286,33 @@ func (r *Router) ExchangeAsync(ctx context.Context, message *mDNS.Msg, options a
+@@ -1243,33 +1287,33 @@ func (r *Router) ExchangeAsync(ctx context.Context, message *mDNS.Msg, options a
  	ctx = exchangeCtx.ctx
  	if options.Transport != nil {
  		transport := options.Transport
@@ -2525,7 +2513,7 @@ index 17bc17e..7990306 100644
  }
  
  func (r *Router) Lookup(ctx context.Context, domain string, options adapter.DNSQueryOptions) ([]netip.Addr, error) {
-@@ -1402,6 +1446,7 @@ func (r *Router) ClearCache() {
+@@ -1403,6 +1447,7 @@ func (r *Router) ClearCache() {
  		r.platformInterface.ClearDNSCache()
  	}
  	service.FromContext[adapter.NetworkManager](r.ctx).FlushSystemDNSCache()
@@ -2533,7 +2521,7 @@ index 17bc17e..7990306 100644
  	if r.dnsReverseMapping != nil {
  		r.dnsReverseMapping.Purge()
  	}
-@@ -1415,6 +1460,26 @@ func (r *Router) LookupReverseMapping(ip netip.Addr) (string, bool) {
+@@ -1416,6 +1461,26 @@ func (r *Router) LookupReverseMapping(ip netip.Addr) (string, bool) {
  	return domain, loaded
  }
  
@@ -2561,10 +2549,10 @@ index 17bc17e..7990306 100644
  	for _, transport := range r.transport.Transports() {
  		transport.Reset()
 diff --git a/docs/configuration/outbound/urltest.md b/docs/configuration/outbound/urltest.md
-index f4b3b0a..0b6d485 100644
+index f4b3b0a..86b0634 100644
 --- a/docs/configuration/outbound/urltest.md
 +++ b/docs/configuration/outbound/urltest.md
-@@ -28,7 +28,44 @@ List of outbound tags to test.
+@@ -28,7 +28,40 @@ List of outbound tags to test.
  
  #### url
  
@@ -2573,7 +2561,7 @@ index f4b3b0a..0b6d485 100644
 +
 +When the URL hostname resolves to both IPv4 and IPv6, the test also records
 +each address family's TCP and UDP availability for the actual outbound.
-+TCP uses HTTP; UDP uses HTTP/3 and requires `with_quic`. The displayed delay
++TCP uses HTTP; UDP uses HTTP/3 and requires `with_quic`. The reported delay
 +is the minimum successful measurement. A single-stack URL leaves both
 +families unknown and retains the ordinary TCP delay test.
 +
@@ -2600,21 +2588,17 @@ index f4b3b0a..0b6d485 100644
 +leave the original destination unchanged. The public `reverse_mapping`
 +option retains its original behavior independently of adaptation.
 +
-+The Android and yacd integrations show one dot per address family: green when
-+both TCP and UDP are available, red when neither is available, and yellow when
-+only one is available. A family with an unknown result has no dot.
-+Without `with_quic`, UDP is not probed and the dots reflect TCP availability alone.
-+The UDP capability itself remains unknown.
++Without `with_quic`, UDP is not probed and its capability remains unknown.
 +
 +Connection details and outbound logs use the adapted destination.
  
  #### interval
  
 diff --git a/docs/configuration/outbound/urltest.zh.md b/docs/configuration/outbound/urltest.zh.md
-index 4372298..43adb19 100644
+index 4372298..efc9fa2 100644
 --- a/docs/configuration/outbound/urltest.zh.md
 +++ b/docs/configuration/outbound/urltest.zh.md
-@@ -28,7 +28,31 @@
+@@ -28,7 +28,29 @@
  
  #### url
  
@@ -2622,7 +2606,7 @@ index 4372298..43adb19 100644
 +用于测试的链接。默认使用 `https://cp.cloudflare.com/generate_204`。
 +
 +链接域名同时具有 IPv4 和 IPv6 地址时，测试还会记录实际出站的 TCP、UDP 双栈可用性。
-+TCP 使用 HTTP，UDP 使用 HTTP/3，后者需要 `with_quic`。显示的延迟取成功测量中的最小值。
++TCP 使用 HTTP，UDP 使用 HTTP/3，后者需要 `with_quic`。返回的延迟取成功测量中的最小值。
 +单栈链接的能力状态保持 unknown，仍执行原有的 TCP 延迟测试。
 +
 +TCP、UDP 使用相同的判定：探测成功为可用，失败为不可用。配置的 URL 应支持所测协议。
@@ -2639,15 +2623,13 @@ index 4372298..43adb19 100644
 +直连、FakeIP，以及没有 DNS 查询关联的连接保持原有行为。
 +公开的 `reverse_mapping` 选项独立保留原有行为。
 +
-+Android、yacd 分别用一个圆点表示 IPv4、IPv6：TCP、UDP 都通为绿色，都不通为红色，
-+只有一个通为黄色；任一探测结果未知时不显示该地址族的圆点。
-+未构建 `with_quic` 时不探测 UDP，圆点仅依据 TCP 的可用性显示；UDP 能力本身仍为 unknown。
++未构建 `with_quic` 时不探测 UDP，其能力状态保持 unknown。
 +
 +连接详情和出站日志记录适配后的目标。
  
  #### interval
  
-@@ -46,4 +70,4 @@
+@@ -46,4 +68,4 @@
  
  当选定的出站发生更改时，中断现有连接。
  
@@ -2655,7 +2637,7 @@ index 4372298..43adb19 100644
 \ No newline at end of file
 +仅入站连接受此设置影响，内部连接将始终被中断。
 diff --git a/experimental/clashapi/proxies.go b/experimental/clashapi/proxies.go
-index fd8a6e2..dc395a5 100644
+index 967c9f5..6851781 100644
 --- a/experimental/clashapi/proxies.go
 +++ b/experimental/clashapi/proxies.go
 @@ -70,6 +70,10 @@ func proxyInfo(server *Server, detour adapter.Outbound) *badjson.JSONObject {
@@ -2669,7 +2651,7 @@ index fd8a6e2..dc395a5 100644
  	delayHistory := server.urlTestHistory.LoadURLTestHistory(group.RealTag(detour, N.NetworkTCP))
  	if delayHistory != nil {
  		info.Put("history", []*adapter.URLTestHistory{delayHistory})
-@@ -227,12 +231,15 @@ func getProxyDelay(server *Server) func(w http.ResponseWriter, r *http.Request)
+@@ -222,12 +226,15 @@ func getProxyDelay(server *Server) func(w http.ResponseWriter, r *http.Request)
  		}
  
  		proxy := r.Context().Value(CtxKeyProxy).(adapter.Outbound)
@@ -2686,7 +2668,7 @@ index fd8a6e2..dc395a5 100644
  			if err != nil {
  				server.urlTestHistory.DeleteURLTestHistory(realTag)
  			} else {
-@@ -253,7 +260,7 @@ func getProxyDelay(server *Server) func(w http.ResponseWriter, r *http.Request)
+@@ -248,7 +255,7 @@ func getProxyDelay(server *Server) func(w http.ResponseWriter, r *http.Request)
  			}
  		}()
  
@@ -2696,11 +2678,11 @@ index fd8a6e2..dc395a5 100644
  			render.JSON(w, r, ErrRequestTimeout)
  			return
 diff --git a/experimental/clashapi/server.go b/experimental/clashapi/server.go
-index 49afaf9..944314d 100644
+index c12c6c5..ebb0821 100644
 --- a/experimental/clashapi/server.go
 +++ b/experimental/clashapi/server.go
-@@ -84,8 +84,11 @@ func NewServer(ctx context.Context, logFactory log.ObservableFactory, options op
- 		endpoint:  service.FromContext[adapter.EndpointManager](ctx),
+@@ -85,8 +85,11 @@ func NewServer(ctx context.Context, logFactory log.ObservableFactory, options op
+ 		outbound:  service.FromContext[adapter.OutboundManager](ctx),
  		logger:    logFactory.NewLogger("clash-api"),
  		httpServer: &http.Server{
 -			Addr:    options.ExternalController,
@@ -2791,7 +2773,7 @@ index 5be81a2..99f0e35 100644
  	var processInfo *ProcessInfo
  	if conn.ProcessInfo != nil {
 diff --git a/protocol/group/urltest.go b/protocol/group/urltest.go
-index ecd6477..cff08ba 100644
+index af21109..5a30dfc 100644
 --- a/protocol/group/urltest.go
 +++ b/protocol/group/urltest.go
 @@ -336,7 +336,7 @@ func (g *URLTestGroup) Select(network string) (adapter.Outbound, bool) {
@@ -3034,10 +3016,10 @@ index 0000000..7e3519c
 +	}
 +}
 diff --git a/route/route.go b/route/route.go
-index ebb4fcc..01a5ba9 100644
+index 47aa47b..3b94b3d 100644
 --- a/route/route.go
 +++ b/route/route.go
-@@ -160,6 +160,7 @@ func (r *Router) routeConnection(ctx context.Context, conn net.Conn, metadata ad
+@@ -161,6 +161,7 @@ func (r *Router) routeConnection(ctx context.Context, conn net.Conn, metadata ad
  	}
  	metadata.RouteOutbound = selectedOutbound.Tag()
  	metadata.OutboundChain = chain
@@ -3045,7 +3027,7 @@ index ebb4fcc..01a5ba9 100644
  	for _, tracker := range r.trackers {
  		conn = tracker.RoutedConnection(ctx, conn, metadata, selectedRule, selectedOutbound)
  	}
-@@ -319,6 +320,7 @@ func (r *Router) routePacketConnection(ctx context.Context, conn N.PacketConn, m
+@@ -320,6 +321,7 @@ func (r *Router) routePacketConnection(ctx context.Context, conn N.PacketConn, m
  	}
  	metadata.RouteOutbound = selectedOutbound.Tag()
  	metadata.OutboundChain = chain
@@ -3053,7 +3035,7 @@ index ebb4fcc..01a5ba9 100644
  	for _, tracker := range r.trackers {
  		conn = tracker.RoutedPacketConnection(ctx, conn, metadata, selectedRule, selectedOutbound)
  	}
-@@ -481,6 +483,9 @@ func (r *Router) preMatchFlow(ctx context.Context, metadata *adapter.InboundCont
+@@ -482,6 +484,9 @@ func (r *Router) preMatchFlow(ctx context.Context, metadata *adapter.InboundCont
  		return continueResult
  	}
  	outbound = chain[len(chain)-1]

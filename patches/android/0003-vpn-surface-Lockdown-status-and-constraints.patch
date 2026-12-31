@@ -1,4 +1,4 @@
-From 9ef7b1694813bc899a4bfac0e504ba5f63eb9e70 Mon Sep 17 00:00:00 2001
+From 6fc6211accb13c3d8e38570d129c7a3c02d07976 Mon Sep 17 00:00:00 2001
 From: Fxzx micah <48860358+fxzxmicah@users.noreply.github.com>
 Date: Thu, 12 Nov 2026 23:30:47 +0800
 Subject: [PATCH] vpn: surface Lockdown status and constraints
@@ -409,7 +409,7 @@ index 78d08d1..ae6d51d 100644
      // Show dashboard settings bottom sheet
      if (uiState.showCardSettingsDialog) {
 diff --git a/app/src/main/java/io/nekohasekai/sfa/compose/screen/profileoverride/PerAppProxyScreen.kt b/app/src/main/java/io/nekohasekai/sfa/compose/screen/profileoverride/PerAppProxyScreen.kt
-index 5d4a399..0496e78 100644
+index 0827070..2ca04c8 100644
 --- a/app/src/main/java/io/nekohasekai/sfa/compose/screen/profileoverride/PerAppProxyScreen.kt
 +++ b/app/src/main/java/io/nekohasekai/sfa/compose/screen/profileoverride/PerAppProxyScreen.kt
 @@ -79,6 +79,7 @@ import androidx.compose.ui.window.DialogProperties
